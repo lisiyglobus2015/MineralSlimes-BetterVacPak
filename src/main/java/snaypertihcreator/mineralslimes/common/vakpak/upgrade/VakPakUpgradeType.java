@@ -55,9 +55,6 @@ public record VakPakUpgradeType(ResourceLocation id, int maxLevel) implements Va
         return id.getPath();
     }
 
-<<<<<<< HEAD
-    @Override public @NotNull String getSerializedName() { return name; }
-=======
     @Contract(" -> new")
     public @NotNull Component displayName() {
         return Component.translatable("mineralslimes.vakpak.upgrade.%s".formatted(name()));
@@ -87,5 +84,4 @@ public record VakPakUpgradeType(ResourceLocation id, int maxLevel) implements Va
     public @NotNull String toString() {
         return id.toString();
     }
->>>>>>> upstream/master
 }

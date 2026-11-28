@@ -11,7 +11,6 @@ import org.jetbrains.annotations.Unmodifiable;
 import snaypertihcreator.mineralslimes.common.vakpak.upgrade.ModUpgradeTypes;
 import snaypertihcreator.mineralslimes.common.vakpak.upgrade.VakPakUpgrades;
 import snaypertihcreator.mineralslimes.common.vakpak.vacuum.VakPakVacuumContext;
-import snaypertihcreator.mineralslimes.MineralSlimes;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -91,11 +90,12 @@ public final class VakPakInventory {
     }
 
     public boolean canVacuumEntity(Entity entity, @Nullable VakPakUpgrades upgrades) {
-	if (entity instanceof Spider && upgrades.has(VakPakUpgradeType.STRONG_VACUUMING)) return true;
-	if (entity instanceof Slime slime_entity && !upgrades.has(VakPakUpgradeType.STRONG_VACUUMING) && !(slime_entity.getSize() <3)) return false;
+	if (entity instanceof Slime entitySlime && entitySlime.getSize() > 2 && !upgrades.has(ModUpgradeTypes.STRONG_VACUUMING)) return false;
+
 	for (VakPakSlot slot : slots) {
             if (!slot.isEmpty() && slot.canStackEntity(entity)) return true;
 	}
+	if (upgrades.has(ModUpgradeTypes.STRONG_VACUUMING) && entity instanceof Spider) return upgrades.has(ModUpgradeTypes.SAFE_VACUUMING) ? false : true;
         for (VakPakSlotType type : VakPakSlotType.allTypes()) {
             if (!type.canCreateFromEntity(entity)) continue;
             if (!type.canCreateWith(upgrades)) continue;

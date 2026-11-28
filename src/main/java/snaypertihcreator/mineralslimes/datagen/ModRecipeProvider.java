@@ -9,6 +9,7 @@ import net.minecraft.world.item.crafting.Ingredient;
 import org.jetbrains.annotations.NotNull;
 import snaypertihcreator.mineralslimes.common.recipes.VakPakUpgradeRecipe;
 import snaypertihcreator.mineralslimes.common.vakpak.upgrade.ModUpgradeTypes;
+import snaypertihcreator.mineralslimes.common.items.ModItems;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -29,8 +30,18 @@ public class ModRecipeProvider extends RecipeProvider {
                 null // без advancement
         );
 	output.accept(
-                modLoc("vakpak_upgrade/strong_vacuuming"),
-                new VakPakUpgradeRecipe(List.of(Ingredient.of(Items.GLOWSTONE_DUST)), VakPakUpgradeType.STRONG_VACUUMING, 1),
+                modLoc("vakpak_upgrade/damage"),
+                new VakPakUpgradeRecipe(List.of(Ingredient.of(Items.GLOWSTONE_DUST)), ModUpgradeTypes.STRONG_VACUUMING, 1),
+                null // без advancement
+        );
+	output.accept(
+                modLoc("vakpak_upgrade/damage"),
+                new VakPakUpgradeRecipe(List.of(Ingredient.of(snaypertihcreator.mineralslimes.common.items.ModItems.QUANTUM_PLORT)), ModUpgradeTypes.STRONG_VACUUMING, 2),
+                null // без advancement
+        );
+	output.accept(
+                modLoc("vakpak_upgrade/damage"),
+                new VakPakUpgradeRecipe(List.of(Ingredient.of(Items.FERMENTED_SPIDER_EYE)), ModUpgradeTypes.SAFE_VACUUMING, 2),
                 null // без advancement
         );
     }

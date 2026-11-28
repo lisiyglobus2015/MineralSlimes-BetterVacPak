@@ -130,4 +130,9 @@ public final class VakPakSlotType {
             VakPakSlotWater::canCreateFromBlock, VakPakSlotWater::createFromBlock,
             ModUpgradeTypes.LIQUID_SLOT
     );
+    public static final VakPakSlotType SPIDER = register(
+            modLoc("spider"), () -> VakPakSlotSpider.CODEC,
+            VakPakSlotSpider::canCreateFromEntity, VakPakSlotSpider::createFromEntity,
+            VakPakSlotSpider::canCreateFromBlock, VakPakSlotSpider::createFromBlock
+    );
 }
