@@ -18,7 +18,7 @@ public final class VakPakUpgrades {
     public static final Codec<VakPakUpgrades> CODEC = RecordCodecBuilder.create(inst -> inst.group(
             Codec.unboundedMap(VakPakUpgradeType.CODEC, VakPakUpgrade.CODEC)
                     .fieldOf("upgrades")
-                    .forGetter(VakPakUpgrades::upgradesMap)
+                    .forGetter(VakPakUpgrades::entries)
     ).apply(inst, VakPakUpgrades::new));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, VakPakUpgrades> STREAM_CODEC = new StreamCodec<>() {
@@ -35,7 +35,7 @@ public final class VakPakUpgrades {
 
         @Override
         public void encode(RegistryFriendlyByteBuf buf, VakPakUpgrades upgrades) {
-            Map<VakPakUpgradeType, VakPakUpgrade> map = upgrades.upgradesMap();
+            Map<VakPakUpgradeType, VakPakUpgrade> map = upgrades.entries();
             buf.writeVarInt(map.size());
             for (VakPakUpgrade upgrade : map.values()) {
                 VakPakUpgrade.STREAM_CODEC.encode(buf, upgrade);
@@ -49,7 +49,7 @@ public final class VakPakUpgrades {
         this.upgrades = new HashMap<>(upgrades);
     }
 
-    public Map<VakPakUpgradeType, VakPakUpgrade> upgradesMap() {
+    public Map<VakPakUpgradeType, VakPakUpgrade> entries() {
         return Collections.unmodifiableMap(upgrades);
     }
 
@@ -61,16 +61,16 @@ public final class VakPakUpgrades {
     public boolean has(VakPakUpgradeLike type) { return level(type) > 0; }
     public boolean isMaxed(VakPakUpgradeType type) { return level(type) >= type.maxLevel(); }
 
-    public VakPakUpgrades withLevel(VakPakUpgradeType type, int newLevel) {
-        VakPakUpgrade up = upgrades.get(type);
-        VakPakUpgrade next = up == null ? new VakPakUpgrade(type, newLevel) : up.withLevel(newLevel);
+    public VakPakUpgrades withLevel(VakPakUpgradeLike type, int newLevel) {
+        VakPakUpgrade up = upgrades.get(type.getType());
+        VakPakUpgrade next = up == null ? new VakPakUpgrade(type.getType(), newLevel) : up.withLevel(newLevel);
         Map<VakPakUpgradeType, VakPakUpgrade> copy = new HashMap<>(upgrades);
-        copy.put(type, next);
+        copy.put(type.getType(), next);
         return new VakPakUpgrades(copy);
     }
 
     public VakPakUpgrades addLevel(VakPakUpgradeLike type) {
-        return withLevel(type.getType(), level(type) + 1);
+        return withLevel(type, level(type) + 1);
     }
 
     public VakPakUpgrades reset(VakPakUpgradeType type) {
