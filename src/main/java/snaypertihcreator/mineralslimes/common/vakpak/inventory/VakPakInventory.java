@@ -8,7 +8,6 @@ import net.minecraft.world.entity.monster.Slime;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
-import snaypertihcreator.mineralslimes.MineralSlimes;
 import snaypertihcreator.mineralslimes.common.vakpak.upgrade.ModUpgradeTypes;
 import snaypertihcreator.mineralslimes.common.vakpak.upgrade.VakPakUpgrades;
 import snaypertihcreator.mineralslimes.common.vakpak.vacuum.VakPakVacuumContext;
@@ -77,17 +76,14 @@ public final class VakPakInventory {
         List<VakPakSlot> regular = new ArrayList<>();
         List<VakPakSlot> water = new ArrayList<>();
 	List<VakPakSlot> spider = new ArrayList<>();
-	MineralSlimes.LOGGER.info("for (VakPakSlot slot : slots) {");			  //delete
         for (VakPakSlot slot : slots) {
 	    if (slot.getType() == VakPakSlotType.WATER) {water.add(slot);}
 	    else if (slot.getType() == VakPakSlotType.SPIDER) {spider.add(slot);}
 	    else {regular.add(slot);}
 	}
-	MineralSlimes.LOGGER.info("while x3 >");					  //delete
         while (regular.size() > regularCap && regular.getLast().canBeReplaced()) regular.removeLast();
         while (water.size() > waterCap && water.getLast().isEmpty()) water.removeLast();
 	while (spider.size() > spiderCap && spider.getLast().canBeReplaced()) spider.removeLast();
-	MineralSlimes.LOGGER.info("while x3 <");
         while (regular.size() < regularCap) regular.add(VakPakSlotEmpty.INSTANCE);
         while (water.size() < waterCap)     water.add(new VakPakSlotWater(0));
 	while (spider.size() < spiderCap)    spider.add(VakPakSlotEmpty.INSTANCE);
