@@ -73,7 +73,6 @@ public final class VakPakInventory {
         int regularCap = maxRegularSlots(upgrades);
         int waterCap   = waterSlotCount(upgrades);
 	int spiderCap  = spiderSlotCount(upgrades);
-	MineralSlimes.LOGGER.info(String.valueOf(spiderCap));					  //delete
 
         List<VakPakSlot> regular = new ArrayList<>();
         List<VakPakSlot> water = new ArrayList<>();
@@ -86,13 +85,11 @@ public final class VakPakInventory {
 	}
 
 
-	MineralSlimes.LOGGER.info(String.valueOf(spider.size()));				//delete
         while (regular.size() > regularCap && regular.getLast().canBeReplaced()) regular.removeLast();
         while (water.size() > waterCap && water.getLast().isEmpty()) water.removeLast();
 	while (spider.size() > spiderCap && spider.getLast().canBeReplaced()) spider.removeLast();
 
 
-	MineralSlimes.LOGGER.info(String.valueOf(spider.size()));				  //delete
         while (regular.size() < regularCap) regular.add(VakPakSlotEmpty.INSTANCE);
         while (water.size() < waterCap)     water.add(new VakPakSlotWater(0));
 	while (spider.size() < spiderCap)    spider.add(VakPakSlotEmpty.INSTANCE);
@@ -157,6 +154,11 @@ public final class VakPakInventory {
 
     @Nullable
     private VakPakSlot createSlotFor(Entity entity, @Nullable VakPakUpgrades upgrades) {
+	if (entity instanceof Spider) {
+        long currentSpiderSlots = slots.stream()
+                .filter(s -> s.getType() == VakPakSlotType.SPIDER)
+                .count();
+        if (currentSpiderSlots >= spiderSlotCount(upgrades)) return null;}
         for (VakPakSlotType type : VakPakSlotType.allTypes()) {
             if (!type.canCreateFromEntity(entity)) continue;
             if (!type.canCreateWith(upgrades)) continue;

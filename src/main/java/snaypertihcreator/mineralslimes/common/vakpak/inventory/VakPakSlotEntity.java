@@ -12,6 +12,7 @@ import net.minecraft.world.entity.monster.Slime;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import snaypertihcreator.mineralslimes.MineralSlimes;
 import snaypertihcreator.mineralslimes.common.ModTags;
 import snaypertihcreator.mineralslimes.common.vakpak.vacuum.VakPakVacuumContext;
 
@@ -86,7 +87,7 @@ public final class VakPakSlotEntity extends VakPakSlot{
 
     @Override
     public boolean canStackEntity(Entity entity) {
-        return ((entity.getType().is(ModTags.Entities.VAKED) || entity instanceof Slime) && canStackWith(entity.getType()) && count() < MAX_COUNT && (entity instanceof Slime entitySlime && (entityData.contains("Size") ? entitySlime.getSize() == (entityData.getInt("Size") + 1) : true)));
+        return ((entity.getType().is(ModTags.Entities.VAKED) || (entity instanceof Slime entitySlime && (entityData.contains("Size") ? entitySlime.getSize() == (entityData.getInt("Size") + 1) : true))) && canStackWith(entity.getType()) && count() < MAX_COUNT);
     }
 
     @Override
