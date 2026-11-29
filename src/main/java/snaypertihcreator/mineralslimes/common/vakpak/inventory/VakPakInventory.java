@@ -8,6 +8,7 @@ import net.minecraft.world.entity.monster.Slime;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
+import snaypertihcreator.mineralslimes.MineralSlimes;
 import snaypertihcreator.mineralslimes.common.vakpak.upgrade.ModUpgradeTypes;
 import snaypertihcreator.mineralslimes.common.vakpak.upgrade.VakPakUpgrades;
 import snaypertihcreator.mineralslimes.common.vakpak.vacuum.VakPakVacuumContext;
@@ -59,29 +60,43 @@ public final class VakPakInventory {
         return upgrades == null ? 0 : upgrades.level(ModUpgradeTypes.LIQUID_SLOT);
     }
 
+    public static int spiderSlotCount(@Nullable VakPakUpgrades upgrades) {
+        return upgrades == null ? 0 : upgrades.level(ModUpgradeTypes.SAFE_VACUUMING);
+    }
+
     @SuppressWarnings("unused")
     public static int maxSlots(@Nullable VakPakUpgrades upgrades) {
-        return maxRegularSlots(upgrades) + waterSlotCount(upgrades);
+        return maxRegularSlots(upgrades) + waterSlotCount(upgrades) + spiderSlotCount(upgrades);
     }
 
     public boolean updateForUpgrades(@Nullable VakPakUpgrades upgrades) {
         int regularCap = maxRegularSlots(upgrades);
         int waterCap   = waterSlotCount(upgrades);
+	int spiderCap  = spiderSlotCount(upgrades);
 
         List<VakPakSlot> regular = new ArrayList<>();
         List<VakPakSlot> water = new ArrayList<>();
-        for (VakPakSlot slot : slots)
-            (slot.getType() == VakPakSlotType.WATER ? water : regular).add(slot);
-
+	List<VakPakSlot> spider = new ArrayList<>();
+	MineralSlimes.LOGGER.info("for (VakPakSlot slot : slots) {");			  //delete
+        for (VakPakSlot slot : slots) {
+	    if (slot.getType() == VakPakSlotType.WATER) {water.add(slot);}
+	    else if (slot.getType() == VakPakSlotType.SPIDER) {spider.add(slot);}
+	    else {regular.add(slot);}
+	}
+	MineralSlimes.LOGGER.info("while x3 >");					  //delete
         while (regular.size() > regularCap && regular.getLast().canBeReplaced()) regular.removeLast();
         while (water.size() > waterCap && water.getLast().isEmpty()) water.removeLast();
-
+	while (spider.size() > spiderCap && spider.getLast().canBeReplaced()) spider.removeLast();
+	MineralSlimes.LOGGER.info("while x3 <");
         while (regular.size() < regularCap) regular.add(VakPakSlotEmpty.INSTANCE);
         while (water.size() < waterCap)     water.add(new VakPakSlotWater(0));
+	while (spider.size() < spiderCap)    spider.add(VakPakSlotEmpty.INSTANCE);
 
-        List<VakPakSlot> result = new ArrayList<>(regular.size() + water.size());
+        List<VakPakSlot> result = new ArrayList<>(regular.size() + water.size() + spider.size()
+	);
         result.addAll(regular);
         result.addAll(water);
+	result.addAll(spider);
 
         boolean changed = !result.equals(slots);
         if (changed) { slots.clear(); slots.addAll(result); }
@@ -91,11 +106,10 @@ public final class VakPakInventory {
 
     public boolean canVacuumEntity(Entity entity, @Nullable VakPakUpgrades upgrades) {
 	if (entity instanceof Slime entitySlime && entitySlime.getSize() > 2 && !upgrades.has(ModUpgradeTypes.STRONG_VACUUMING)) return false;
-
+	if (!upgrades.has(ModUpgradeTypes.STRONG_VACUUMING) && entity instanceof Spider) return false;
 	for (VakPakSlot slot : slots) {
             if (!slot.isEmpty() && slot.canStackEntity(entity)) return true;
 	}
-	if (upgrades.has(ModUpgradeTypes.STRONG_VACUUMING) && entity instanceof Spider) return upgrades.has(ModUpgradeTypes.SAFE_VACUUMING) ? false : true;
         for (VakPakSlotType type : VakPakSlotType.allTypes()) {
             if (!type.canCreateFromEntity(entity)) continue;
             if (!type.canCreateWith(upgrades)) continue;

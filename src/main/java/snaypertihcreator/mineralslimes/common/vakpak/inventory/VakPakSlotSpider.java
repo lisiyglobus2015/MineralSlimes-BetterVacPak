@@ -59,7 +59,7 @@ public final class VakPakSlotSpider extends VakPakSlot{
         return type != null ? type.getDescription() : UNKNOWN_ENTITY;
     }
 
-    @Override public VakPakSlotType getType() { return VakPakSlotType.ENTITY; }
+    @Override public VakPakSlotType getType() { return VakPakSlotType.SPIDER; }
     @Override public boolean isEmpty() { return count <= 0; }
 
     @Override

@@ -135,8 +135,8 @@ public final class VakPakItem extends Item implements GeoItem {
 
             double absorbRadiusSqr = Mth.square(ABSORB_DISTANCE + entity.getBbWidth() * 0.5);
             if (entity.getBoundingBox().distanceToSqr(eyePos) <= absorbRadiusSqr) {
-              if (inventory.tryVacuumEntity(entity, upgrades)) {inventoryChanged = true; continue;}
-	      if (entity instanceof Spider && upgrades.has(ModUpgradeTypes.STRONG_VACUUMING) && upgrades.has(ModUpgradeTypes.SAFE_VACUUMING)) entity.discard();
+	      if (entity instanceof Spider && upgrades.has(ModUpgradeTypes.STRONG_VACUUMING) && !upgrades.has(ModUpgradeTypes.SAFE_VACUUMING)) {entity.discard(); continue;}
+              if (inventory.tryVacuumEntity(entity, upgrades)) inventoryChanged = true;
 	    }
 
         if (inventoryChanged) stack.set(ModDataComponents.VAKPAK_INVENTORY, inventory);
