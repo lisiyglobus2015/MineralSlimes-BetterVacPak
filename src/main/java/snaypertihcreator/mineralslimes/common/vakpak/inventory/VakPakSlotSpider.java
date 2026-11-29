@@ -5,6 +5,9 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
@@ -67,6 +70,29 @@ public final class VakPakSlotSpider extends VakPakSlot{
         Entity entity = EntityType.loadEntityRecursive(entityData, level, spawned -> {
             spawned.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, player.getYRot(), player.getXRot());
             spawned.setDeltaMovement(shootVec);
+	    if (spawned instanceof LivingEntity livingSpawned) {
+	    livingSpawned.addEffect(new MobEffectInstance(
+		  MobEffects.MOVEMENT_SLOWDOWN,
+		  80,
+		  8,
+		  false,
+		  false,
+		  false));
+	    livingSpawned.addEffect(new MobEffectInstance(
+		  MobEffects.DAMAGE_RESISTANCE,
+		  80,
+		  5,
+		  false,
+		  false,
+		  false));
+	    livingSpawned.addEffect(new MobEffectInstance(
+		  MobEffects.WEAKNESS,
+		  80,
+		  1,
+		  false,
+		  false,
+		  false));
+	    return livingSpawned;}
             return spawned;
         });
         if (entity == null) return false;
