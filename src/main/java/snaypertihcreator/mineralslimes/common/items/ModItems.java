@@ -17,6 +17,7 @@ public final class ModItems {
     public static final DeferredItem<?> ROCKY_PLORT = createPlort("rocky");
     public static final DeferredItem<?> TUBBY_PLORT = createPlort("tubby");
     public static final DeferredItem<?> QUANTUM_PLORT = createPlort("quantum");
+    public static final DeferredItem<?> PUDDLE_PLORT = createPlort("puddle");
 
     public static final DeferredItem<?> ODD_ONION = createFood("odd_onion", ModFoods.ODD_ONION_FOOD);
     public static final DeferredItem<?> CUBERRY = createFood("cuberry", ModFoods.CUBERRY_FOOD);
@@ -28,7 +29,6 @@ public final class ModItems {
 
     public static final DeferredItem<?> VAK_PAK = ITEMS.register("vak_pak", VakPakItem::new);
 
-    public static final DeferredItem<?> SUPPORT_PART = createPartItem("support", ModPartTypes.SUPPORT_PART_TYPE);
     public static final DeferredItem<?> GUIDE_PART = createPartItem("guide", ModPartTypes.GUIDE_PART);
     public static final DeferredItem<?> EMITTER_PART = createPartItem("emitter", ModPartTypes.EMITTER_PART);
 

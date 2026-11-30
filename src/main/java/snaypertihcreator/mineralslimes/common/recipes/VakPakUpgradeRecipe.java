@@ -1,5 +1,6 @@
 package snaypertihcreator.mineralslimes.common.recipes;
 
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.HolderLookup;
@@ -11,24 +12,31 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
-import snaypertihcreator.mineralslimes.common.ModDataComponents;
 import snaypertihcreator.mineralslimes.common.items.ModItems;
 import snaypertihcreator.mineralslimes.common.items.VakPakItem;
+import snaypertihcreator.mineralslimes.common.vakpak.upgrade.VakPakUpgradeLike;
 import snaypertihcreator.mineralslimes.common.vakpak.upgrade.VakPakUpgradeType;
 import snaypertihcreator.mineralslimes.common.vakpak.upgrade.VakPakUpgrades;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public final class VakPakUpgradeRecipe implements CraftingRecipe {
+public record VakPakUpgradeRecipe(
+        List<Ingredient> ingredients,
+        VakPakUpgradeLike upgrade,
+        int levels,
+        List<UpgradeRequirement> requirements
+) implements CraftingRecipe {
 
     public static final MapCodec<VakPakUpgradeRecipe> CODEC = RecordCodecBuilder.mapCodec(inst -> inst.group(
             Ingredient.CODEC_NONEMPTY.listOf().fieldOf("ingredients")
                     .forGetter(r -> r.ingredients),
             VakPakUpgradeType.CODEC.fieldOf("upgrade")
-                    .forGetter(r -> r.upgrade),
-            com.mojang.serialization.Codec.intRange(1, 5).optionalFieldOf("levels", 1)
-                    .forGetter(r -> r.levels)
+                    .forGetter(r -> r.upgrade.getType()),
+            Codec.intRange(1, 5).optionalFieldOf("levels", 1)
+                    .forGetter(r -> r.levels),
+            UpgradeRequirement.CODEC.listOf().optionalFieldOf("requirements", List.of())
+                    .forGetter(r -> r.requirements)
     ).apply(inst, VakPakUpgradeRecipe::new));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, VakPakUpgradeRecipe> STREAM_CODEC =
@@ -36,20 +44,31 @@ public final class VakPakUpgradeRecipe implements CraftingRecipe {
                     Ingredient.CONTENTS_STREAM_CODEC.apply(ByteBufCodecs.list()),
                     r -> r.ingredients,
                     VakPakUpgradeType.STREAM_CODEC,
-                    r -> r.upgrade,
+                    r -> r.upgrade.getType(),
                     ByteBufCodecs.VAR_INT,
                     r -> r.levels,
+                    UpgradeRequirement.STREAM_CODEC.apply(ByteBufCodecs.list()),
+                    r -> r.requirements,
                     VakPakUpgradeRecipe::new
             );
 
-    private final List<Ingredient> ingredients;
-    private final VakPakUpgradeType upgrade;
-    private final int levels;
+    public record UpgradeRequirement(VakPakUpgradeLike upgrade, int level) {
+        public static final Codec<UpgradeRequirement> CODEC = RecordCodecBuilder.create(inst -> inst.group(
+                VakPakUpgradeType.CODEC.fieldOf("upgrade").forGetter(r -> r.upgrade.getType()),
+                Codec.intRange(1, 5).fieldOf("level").forGetter(UpgradeRequirement::level)
+        ).apply(inst, UpgradeRequirement::new));
 
-    public VakPakUpgradeRecipe(List<Ingredient> ingredients, VakPakUpgradeType upgrade, int levels) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, UpgradeRequirement> STREAM_CODEC =
+                StreamCodec.composite(VakPakUpgradeType.STREAM_CODEC, r -> r.upgrade.getType(),
+                        ByteBufCodecs.VAR_INT, UpgradeRequirement::level, UpgradeRequirement::new
+                );
+    }
+
+    public VakPakUpgradeRecipe(List<Ingredient> ingredients, VakPakUpgradeLike upgrade, int levels,  List<UpgradeRequirement> requirements) {
         this.ingredients = List.copyOf(ingredients);
         this.upgrade = upgrade;
         this.levels = levels;
+        this.requirements = List.copyOf(requirements);
     }
 
     @Override
@@ -83,8 +102,20 @@ public final class VakPakUpgradeRecipe implements CraftingRecipe {
             if (!matched) return false;
         }
 
-        VakPakUpgrades current = vakpak.getOrDefault(ModDataComponents.VAKPAK_UPGRADES, VakPakUpgrades.EMPTY);
-        return current.level(upgrade) + levels <= upgrade.getMaxLevel();
+        VakPakUpgrades current = VakPakItem.UPGRADES.getOrDefault(vakpak);
+        int currentLevel = current.level(upgrade);
+
+        if (levels != 1) return false;
+
+        if (currentLevel + levels > upgrade.getType().maxLevel())
+            return false;
+
+        for (UpgradeRequirement requirement : requirements) {
+            if (current.level(requirement.upgrade()) < requirement.level())
+                return false;
+        }
+
+        return true;
     }
 
     @Override
@@ -95,16 +126,13 @@ public final class VakPakUpgradeRecipe implements CraftingRecipe {
             if (!(stack.getItem() instanceof VakPakItem)) continue;
 
             ItemStack result = stack.copy();
-            VakPakUpgrades upgrades = result.getOrDefault(
-                    ModDataComponents.VAKPAK_UPGRADES,
-                    VakPakUpgrades.EMPTY
-            );
 
-            for (int j = 0; j < levels; j++) {
-                upgrades = upgrades.addLevel(upgrade);
-            }
+            VakPakItem.UPGRADES.edit(result, upgrades -> {
+                for (int j = 0; j < levels; j++) {
+                    upgrades.addLevel(upgrade);
+                }
+            });
 
-            result.set(ModDataComponents.VAKPAK_UPGRADES, upgrades);
             VakPakItem.refreshInventory(result);
             return result;
         }
@@ -135,18 +163,6 @@ public final class VakPakUpgradeRecipe implements CraftingRecipe {
     @Override
     public @NotNull String getGroup() {
         return "vakpak_upgrade";
-    }
-
-    public List<Ingredient> ingredients() {
-        return ingredients;
-    }
-
-    public VakPakUpgradeType upgrade() {
-        return upgrade;
-    }
-
-    public int levels() {
-        return levels;
     }
 
     @Override

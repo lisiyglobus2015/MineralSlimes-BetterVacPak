@@ -10,8 +10,6 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import snaypertihcreator.mineralslimes.MineralSlimes;
-import snaypertihcreator.mineralslimes.common.ModDataComponents;
-import snaypertihcreator.mineralslimes.common.vakpak.inventory.VakPakInventory;
 import snaypertihcreator.mineralslimes.common.items.VakPakItem;
 
 import java.util.Set;
@@ -43,13 +41,13 @@ public class ModNetworking {
             if (!(context.player() instanceof ServerPlayer player)) return;
             ItemStack stack = player.getMainHandItem();
             if (!(stack.getItem() instanceof VakPakItem)) return;
-            VakPakInventory inv = VakPakItem.refreshInventory(stack);
+            var inv = VakPakItem.refreshInventory(stack);
             if (payload.delta() > 0) inv.selectNext();
             else inv.selectPrev();
-            stack.set(ModDataComponents.VAKPAK_INVENTORY, inv);
 
-            stack.set(ModDataComponents.VAKPAK_STATE, VakPakItem.VakPakState.SLOT_CHANGE);
-            stack.set(ModDataComponents.VAKPAK_STATE_TICK, player.level().getGameTime());
+            VakPakItem.INVENTORY.set(stack, inv);
+            VakPakItem.STATE.set(stack, VakPakItem.VakPakState.SLOT_CHANGE);
+            VakPakItem.STATE_TICK.set(stack, player.level().getGameTime());
         });
     }
 

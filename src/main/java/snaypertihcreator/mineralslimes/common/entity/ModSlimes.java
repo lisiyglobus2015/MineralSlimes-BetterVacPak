@@ -12,10 +12,7 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.UnmodifiableView;
 import snaypertihcreator.mineralslimes.MineralSlimes;
-import snaypertihcreator.mineralslimes.common.entity.slimes.AbstractSlimeEntity;
-import snaypertihcreator.mineralslimes.common.entity.slimes.PinkSlimeEntity;
-import snaypertihcreator.mineralslimes.common.entity.slimes.RockySlimeEntity;
-import snaypertihcreator.mineralslimes.common.entity.slimes.TubbySlimeEntity;
+import snaypertihcreator.mineralslimes.common.entity.slimes.*;
 import snaypertihcreator.mineralslimes.common.items.ModItems;
 import snaypertihcreator.mineralslimes.common.registries.ModRegistries;
 import snaypertihcreator.mineralslimes.common.slime.Diet;
@@ -28,20 +25,21 @@ import static snaypertihcreator.mineralslimes.common.entity.ModEntities.ENTITY_T
 
 public class ModSlimes {
     public static final DeferredRegister<SlimeType> SLIME_TYPE =
-            DeferredRegister.create(ModRegistries.SLIME_TYPE, MineralSlimes.MODID);
+            DeferredRegister.create(ModRegistries.Keys.SLIME_TYPE, MineralSlimes.MODID);
     private static final List<Entry<?>> SLIMES = new ArrayList<>();
 
     public record Entry<T extends AbstractSlimeEntity>(
             DeferredHolder<SlimeType, SlimeType> type,
             DeferredHolder<EntityType<?>, EntityType<T>> entity,
-            DeferredItem<Item> icon
+            DeferredItem<Item> icon,
+            boolean defaultRender
     ) {
         public @NotNull SlimeType slimeType() { return type.value(); }
         public @NotNull EntityType<T> entityType() { return entity.value(); }
         public @NotNull Item iconEntity() { return icon.value(); }
     }
 
-    public static <T extends AbstractSlimeEntity> @NotNull Entry<T> register(String name, int priority, int tint, EntityType.EntityFactory<T> factory, Consumer<SlimeType.Builder> config) {
+    public static <T extends AbstractSlimeEntity> @NotNull Entry<T> register(String name, int priority, int tint, EntityType.EntityFactory<T> factory, Consumer<SlimeType.Builder> config, boolean defaultRender) {
         SlimeType type = buildType(name, priority, tint, config);
         DeferredHolder<SlimeType, SlimeType> typeHolder = SLIME_TYPE.register(name, () -> type);
         DeferredItem<Item> icon = ModItems.ITEMS.registerSimpleItem("%s_slime_icon".formatted(name));
@@ -52,9 +50,13 @@ public class ModSlimes {
                         .sized(type.width(), type.height())
                         .clientTrackingRange(10)
                         .build(name + "_slime"));
-        var entry = new Entry<>(typeHolder, entityHolder, icon);
+        var entry = new Entry<>(typeHolder, entityHolder, icon, defaultRender);
         SLIMES.add(entry);
         return entry;
+    }
+
+    public static <T extends AbstractSlimeEntity> @NotNull Entry<T> register(String name, int priority, int tint, EntityType.EntityFactory<T> factory, Consumer<SlimeType.Builder> config) {
+        return register(name, priority, tint, factory, config, true);
     }
 
     @Contract(pure = true)
@@ -90,17 +92,30 @@ public class ModSlimes {
             .products(new SlimeType.Product(ModItems.PINK_PLORT, 1))
     );
 
-    public static final Entry<RockySlimeEntity> ROCKY = register("rocky", 2, 0xFFCCCEFF, RockySlimeEntity::new, b -> b
+    public static final Entry<QuantumSlimeEntity> QUANTUM = register("quantum", 2, 0xFFFFFFFF, QuantumSlimeEntity::new, b -> b
+                    .diet(Diet.of(Diet.FRUIT))
+                    .products(new SlimeType.Product(ModItems.QUANTUM_PLORT, 1))
+                    .likeFood(() -> ModItems.PHASE_LEMON.get()),
+            false
+    );
+
+    public static final Entry<RockySlimeEntity> ROCKY = register("rocky", 3, 0xFFCCCEFF, RockySlimeEntity::new, b -> b
             .diet(Diet.of(Diet.VEGGIE))
             .likeFood(() -> Items.BEETROOT)
             .products(new SlimeType.Product(ModItems.ROCKY_PLORT, 1))
             .triggerable("roll")
     );
 
-    public static final Entry<TubbySlimeEntity> TUBBY = register("tubby", 0, 0xFFFFFFFF, TubbySlimeEntity::new, b -> b
+    public static final Entry<TubbySlimeEntity> TUBBY = register("tubby", 4, 0xFFFFFFFF, TubbySlimeEntity::new, b -> b
             .diet(Diet.of(Diet.MEAT))
             .products(new SlimeType.Product(ModItems.TUBBY_PLORT, 1))
             .customNormalMood()
+    );
+
+    public static final Entry<PuddleSlimeEntity> PUDDLE = register("puddle", -1, 0xFFFFFFFF, PuddleSlimeEntity::new, b -> b
+            .diet(Diet.of(Diet.WATER))
+            .products(new SlimeType.Product(ModItems.PUDDLE_PLORT, 1))
+            .customMood("normal", "chew", "open", "hungry")
     );
 
 }

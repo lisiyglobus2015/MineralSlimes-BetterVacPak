@@ -4,37 +4,39 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.UnmodifiableView;
 
-import java.util.EnumMap;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-public final class VakPakUpgrades {
-
-    public static final VakPakUpgrades EMPTY = new VakPakUpgrades(Map.of());
+public final class VakPakUpgrades implements UpgradesLikes.VakPakUpgradesMutable{
 
     public static final Codec<VakPakUpgrades> CODEC = RecordCodecBuilder.create(inst -> inst.group(
             Codec.unboundedMap(VakPakUpgradeType.CODEC, VakPakUpgrade.CODEC)
                     .fieldOf("upgrades")
-                    .forGetter(VakPakUpgrades::upgradesMap)
+                    .forGetter(VakPakUpgrades::entries)
     ).apply(inst, VakPakUpgrades::new));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, VakPakUpgrades> STREAM_CODEC = new StreamCodec<>() {
+        @Contract("_ -> new")
         @Override
-        public @NotNull VakPakUpgrades decode(RegistryFriendlyByteBuf buf) {
+        public @NotNull VakPakUpgrades decode(@NotNull RegistryFriendlyByteBuf buf) {
             int size = buf.readVarInt();
-            Map<VakPakUpgradeType, VakPakUpgrade> map = new EnumMap<>(VakPakUpgradeType.class);
+            Map<VakPakUpgradeType, VakPakUpgrade> map = new HashMap<>();
             for (int i = 0; i < size; i++) {
                 VakPakUpgrade upgrade = VakPakUpgrade.STREAM_CODEC.decode(buf);
-                map.put(upgrade.type(), upgrade);
+                map.put(upgrade.getType(), upgrade);
             }
             return new VakPakUpgrades(map);
         }
 
         @Override
-        public void encode(RegistryFriendlyByteBuf buf, VakPakUpgrades upgrades) {
-            Map<VakPakUpgradeType, VakPakUpgrade> map = upgrades.upgradesMap();
+        public void encode(@NotNull RegistryFriendlyByteBuf buf, @NotNull VakPakUpgrades upgrades) {
+            Map<VakPakUpgradeType, VakPakUpgrade> map = upgrades.entries();
             buf.writeVarInt(map.size());
             for (VakPakUpgrade upgrade : map.values()) {
                 VakPakUpgrade.STREAM_CODEC.encode(buf, upgrade);
@@ -45,42 +47,67 @@ public final class VakPakUpgrades {
     private final Map<VakPakUpgradeType, VakPakUpgrade> upgrades;
 
     public VakPakUpgrades(Map<VakPakUpgradeType, VakPakUpgrade> upgrades) {
-        this.upgrades = Map.copyOf(upgrades);
+        this.upgrades = new HashMap<>(upgrades);
     }
 
-    public Map<VakPakUpgradeType, VakPakUpgrade> upgradesMap() {
-        return upgrades;
+    public VakPakUpgrades(@NotNull VakPakUpgrades other) {
+        this.upgrades = new HashMap<>();
+        other.upgrades.forEach((type, upgrade) ->
+                this.upgrades.put(type, new VakPakUpgrade(type, upgrade.getLevel())));
     }
 
-    public int level(VakPakUpgradeType type) {
-        VakPakUpgrade u = upgrades.get(type);
-        return u == null ? 0 : u.level();
+    @Contract(" -> new")
+    public static @NotNull VakPakUpgrades empty(){
+        return new VakPakUpgrades(new HashMap<>());
     }
 
-    public boolean has(VakPakUpgradeType type) { return level(type) > 0; }
-
-    public boolean isMaxed(VakPakUpgradeType type) { return level(type) >= type.getMaxLevel(); }
-
-    public VakPakUpgrades withLevel(VakPakUpgradeType type, int newLevel) {
-        Map<VakPakUpgradeType, VakPakUpgrade> copy = new EnumMap<>(VakPakUpgradeType.class);
-        copy.putAll(upgrades);
-        copy.put(type, new VakPakUpgrade(type, newLevel));
-        return new VakPakUpgrades(copy);
+    @Contract(pure = true)
+    public @NotNull @UnmodifiableView Map<VakPakUpgradeType, VakPakUpgrade> entries() {
+        return Collections.unmodifiableMap(upgrades);
     }
 
-    public VakPakUpgrades addLevel(VakPakUpgradeType type) {
+    @Override
+    public boolean isEmpty() {
+        return upgrades.isEmpty();
+    }
+
+    public int level(@NotNull VakPakUpgradeLike type) {
+        VakPakUpgrade upgrade = upgrades.get(type.getType());
+        return upgrade == null ? 0 : upgrade.getLevel();
+    }
+
+    public boolean has(VakPakUpgradeLike type) {
+        return level(type) > 0;
+    }
+
+    public boolean isMaxed(VakPakUpgradeType type) {
+        return level(type) >= type.maxLevel();
+    }
+
+    public VakPakUpgrades withLevel(VakPakUpgradeLike type, int newLevel) {
+        VakPakUpgrade upgrade = upgrades.get(type.getType());
+
+        if (upgrade == null) {
+            upgrades.put(type.getType(), new VakPakUpgrade(type.getType(), newLevel));
+        } else {
+            upgrade.setLevel(newLevel);
+        }
+
+        return this;
+    }
+
+    public VakPakUpgrades addLevel(VakPakUpgradeLike type) {
         return withLevel(type, level(type) + 1);
     }
 
     public VakPakUpgrades reset(VakPakUpgradeType type) {
-        Map<VakPakUpgradeType, VakPakUpgrade> copy = new EnumMap<>(VakPakUpgradeType.class);
-        copy.putAll(upgrades);
-        copy.remove(type);
-        return new VakPakUpgrades(copy);
+        upgrades.remove(type);
+        return this;
     }
 
     public VakPakUpgrades resetAll() {
-        return EMPTY;
+        upgrades.clear();
+        return this;
     }
 
     @Override
@@ -91,14 +118,10 @@ public final class VakPakUpgrades {
     }
 
     @Override
-    public int hashCode() {
-        return upgrades.hashCode();
-    }
+    public int hashCode() { return upgrades.hashCode(); }
 
     @Override
     public String toString() {
-        return upgrades.values().stream()
-                .map(u -> u.type() + "=" + u.level())
-                .collect(Collectors.joining(", ", "Upgrades[", "]"));
+        return upgrades.values().stream().map(u -> u.getType() + "=" + u.getLevel()).collect(Collectors.joining(", ", "Upgrades[", "]"));
     }
 }
