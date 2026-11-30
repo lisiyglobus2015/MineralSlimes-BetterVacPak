@@ -13,10 +13,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.monster.Slime;
-import net.minecraft.world.entity.monster.Spider;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.monster.Spider;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -33,11 +32,11 @@ import snaypertihcreator.mineralslimes.common.vakpak.inventory.InventoryLikes;
 import snaypertihcreator.mineralslimes.common.vakpak.inventory.VakPakInventory;
 import snaypertihcreator.mineralslimes.common.vakpak.inventory.VakPakSlot;
 import snaypertihcreator.mineralslimes.common.vakpak.upgrade.VakPakUpgrades;
+import snaypertihcreator.mineralslimes.common.vakpak.upgrade.ModUpgradeTypes;
 import snaypertihcreator.mineralslimes.common.vakpak.vacuum.IVakPakVacuumReactableBE;
 import snaypertihcreator.mineralslimes.common.vakpak.vacuum.IVakPakVacuumReactableBlock;
 import snaypertihcreator.mineralslimes.common.vakpak.vacuum.VakPakBlockVacuumRegistry;
 import snaypertihcreator.mineralslimes.common.vakpak.vacuum.VakPakVacuumContext;
-import snaypertihcreator.mineralslimes.common.vakpak.upgrade.VakPakUpgradeType;
 import software.bernie.geckolib.animatable.GeoItem;
 import software.bernie.geckolib.animatable.SingletonGeoAnimatable;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
@@ -138,19 +137,15 @@ public final class VakPakItem extends Item implements GeoItem {
 
         for (Entity entity : targetEntities) {
             if (!inventory.canVacuumEntity(entity, upgrades)) continue;
-	//    if (!upgrades.has(VakPakUpgradeType.STRONG_VACUUMING) && (entity instanceof Spider || (entity instanceof Slime slime_entity && !(slime_entity.getSize() <3)))) continue;
             pullEntityTowardsPlayer(entity, eyePos);
 
             if (entity instanceof ItemEntity ie) ie.setPickUpDelay(10);
 
             double absorbRadiusSqr = Mth.square(ABSORB_DISTANCE + entity.getBbWidth() * 0.5);
             if (entity.getBoundingBox().distanceToSqr(eyePos) <= absorbRadiusSqr) {
-		if (entity instanceof Spider) {
-		  if (upgrades.has(VakPakUpgradeType.STRONG_VACUUMING)) entity.discard();
-		  continue;
-		}
-                if (inventory.tryVacuumEntity(entity, upgrades)) inventoryChanged = true;
-        }
+	      if (entity instanceof Spider && upgrades.has(ModUpgradeTypes.STRONG_VACUUMING) && !upgrades.has(ModUpgradeTypes.SAFE_VACUUMING)) {entity.discard(); continue;}
+              if (inventory.tryVacuumEntity(entity, upgrades)) inventoryChanged = true;
+	    }
 
         if (inventoryChanged) INVENTORY.set(stack, inventory);
     }
