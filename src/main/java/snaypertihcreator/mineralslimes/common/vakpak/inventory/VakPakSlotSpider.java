@@ -39,6 +39,10 @@ public final class VakPakSlotSpider extends VakPakSlot{
         this.count = count;
     }
 
+    public VakPakSlotSpider() {
+      this(new CompoundTag(), 0);
+    }
+
     public VakPakSlotSpider(Entity entity) {
         CompoundTag tag = new CompoundTag();
         tag.putString("id", EntityType.getKey(entity.getType()).toString());

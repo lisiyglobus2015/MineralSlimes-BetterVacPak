@@ -47,6 +47,9 @@ import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.constant.DataTickets;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
+import net.minecraft.core.registries.BuiltInRegistries;
+import snaypertihcreator.mineralslimes.MineralSlimes;
+
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -137,6 +140,7 @@ public final class VakPakItem extends Item implements GeoItem {
 
         for (Entity entity : targetEntities) {
             if (!inventory.canVacuumEntity(entity, upgrades)) continue;
+	    MineralSlimes.LOGGER.info(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
             pullEntityTowardsPlayer(entity, eyePos);
 
             if (entity instanceof ItemEntity ie) ie.setPickUpDelay(10);

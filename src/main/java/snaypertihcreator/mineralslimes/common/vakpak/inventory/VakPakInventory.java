@@ -13,6 +13,10 @@ import snaypertihcreator.mineralslimes.common.vakpak.upgrade.ModUpgradeTypes;
 import snaypertihcreator.mineralslimes.common.vakpak.upgrade.UpgradesLikes;
 import snaypertihcreator.mineralslimes.common.vakpak.vacuum.VakPakVacuumContext;
 
+import snaypertihcreator.mineralslimes.MineralSlimes;
+import net.minecraft.core.registries.BuiltInRegistries;
+
+
 import javax.annotation.Nullable;
 import java.util.*;
 
@@ -56,6 +60,9 @@ public final class VakPakInventory implements InventoryLikes.VakPakInventoryMuta
 
             if (upgrades.has(ModUpgradeTypes.LIQUID_SLOT))
                 capacities.put(VakPakSlotType.WATER, upgrades.level(ModUpgradeTypes.LIQUID_SLOT));
+
+            if (upgrades.has(ModUpgradeTypes.SAFE_VACUUMING))
+                capacities.put(VakPakSlotType.SPIDER, upgrades.level(ModUpgradeTypes.SAFE_VACUUMING));
         }
 
         return type -> capacities.getOrDefault(type, 0);
@@ -64,59 +71,42 @@ public final class VakPakInventory implements InventoryLikes.VakPakInventoryMuta
     public boolean updateForUpgrades(@Nullable UpgradesLikes.VakPakUpgradesView upgrades) {
         InventoryLikes.VakPakSlotCapacity capacity = slotCapacity(upgrades);
         boolean changed = false;
-    }
-    public static int spiderSlotCount(@Nullable VakPakUpgrades upgrades) {
-        return upgrades == null ? 0 : upgrades.level(ModUpgradeTypes.SAFE_VACUUMING);
-    }
 
-    @SuppressWarnings("unused")
-    public static int maxSlots(@Nullable VakPakUpgrades upgrades) {
-        return maxRegularSlots(upgrades) + waterSlotCount(upgrades) + spiderSlotCount(upgrades);
-    }
+        int regularSlots = (int) slots.stream().filter(slot -> !slot.getType().isDedicatedZone()).count();
 
-    public boolean updateForUpgrades(@Nullable VakPakUpgrades upgrades) {
-        int regularCap = maxRegularSlots(upgrades);
-        int waterCap   = waterSlotCount(upgrades);
-	int spiderCap  = spiderSlotCount(upgrades);
+        while (regularSlots < capacity.count(VakPakSlotType.EMPTY)) {
+            slots.add(VakPakSlotEmpty.INSTANCE);
+            regularSlots++;
+            changed = true;
+        }
 
-        List<VakPakSlot> regular = new ArrayList<>();
-        List<VakPakSlot> water = new ArrayList<>();
-	List<VakPakSlot> spider = new ArrayList<>();
+        for (VakPakSlotType type : VakPakSlotType.allTypes()) {
+            if (!type.isDedicatedZone()) continue;
 
-        for (VakPakSlot slot : slots) {
-	    if (slot.getType() == VakPakSlotType.WATER) {water.add(slot);}
-	    else if (slot.getType() == VakPakSlotType.SPIDER) {spider.add(slot);}
-	    else {regular.add(slot);}
-	}
+            int count = (int) slots.stream()
+                    .filter(slot -> slot.getType() == type)
+                    .count();
 
+            while (count < capacity.count(type)) {
+                slots.add(type.createEmptySlot());
+                count++;
+                changed = true;
+            }
+        }
 
-        while (regular.size() > regularCap && regular.getLast().canBeReplaced()) regular.removeLast();
-        while (water.size() > waterCap && water.getLast().isEmpty()) water.removeLast();
-	while (spider.size() > spiderCap && spider.getLast().canBeReplaced()) spider.removeLast();
-
-
-        while (regular.size() < regularCap) regular.add(VakPakSlotEmpty.INSTANCE);
-        while (water.size() < waterCap)     water.add(new VakPakSlotWater(0));
-	while (spider.size() < spiderCap)    spider.add(VakPakSlotEmpty.INSTANCE);
-
-        List<VakPakSlot> result = new ArrayList<>(regular.size() + water.size() + spider.size()
-	);
-        result.addAll(regular);
-        result.addAll(water);
-	result.addAll(spider);
-
-        boolean changed = !result.equals(slots);
-        if (changed) { slots.clear(); slots.addAll(result); }
-        if (selected >= slots.size()) { selected = slots.size() - 1; changed = true; }
         return changed;
     }
 
-    public boolean canVacuumEntity(Entity entity, @Nullable VakPakUpgrades upgrades) {
-	if (entity instanceof Slime entitySlime && entitySlime.getSize() > 2 && !upgrades.has(ModUpgradeTypes.STRONG_VACUUMING)) return false;
+    public boolean canVacuumEntity(Entity entity, @Nullable UpgradesLikes.VakPakUpgradesView upgrades) {
+	MineralSlimes.LOGGER.info(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
+      if (entity instanceof Slime entitySlime && entitySlime.getSize() > 2 && !upgrades.has(ModUpgradeTypes.STRONG_VACUUMING)) return false;
+	MineralSlimes.LOGGER.info("first ok");
 	if (!upgrades.has(ModUpgradeTypes.STRONG_VACUUMING) && entity instanceof Spider) return false;
+	MineralSlimes.LOGGER.info("second ok");
 	for (VakPakSlot slot : slots) {
             if (!slot.isEmpty() && slot.canStackEntity(entity)) return true;
 	}
+	MineralSlimes.LOGGER.info("third ok");
         for (VakPakSlotType type : VakPakSlotType.allTypes()) {
             if (!type.canCreateFromEntity(entity)) continue;
             if (!type.canCreateWith(upgrades)) continue;
@@ -158,16 +148,7 @@ public final class VakPakInventory implements InventoryLikes.VakPakInventoryMuta
     }
 
     @Nullable
-<<<<<<< HEAD
     private VakPakSlot createSlotFor(Entity entity, @Nullable UpgradesLikes.VakPakUpgradesView upgrades) {
-=======
-    private VakPakSlot createSlotFor(Entity entity, @Nullable VakPakUpgrades upgrades) {
-	if (entity instanceof Spider) {
-        long currentSpiderSlots = slots.stream()
-                .filter(s -> s.getType() == VakPakSlotType.SPIDER)
-                .count();
-        if (currentSpiderSlots >= spiderSlotCount(upgrades)) return null;}
->>>>>>> 7aa99336dabea07220f5f9c82d57e87064c608be
         for (VakPakSlotType type : VakPakSlotType.allTypes()) {
             if (!type.canCreateFromEntity(entity)) continue;
             if (!type.canCreateWith(upgrades)) continue;

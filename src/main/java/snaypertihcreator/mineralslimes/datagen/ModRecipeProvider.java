@@ -31,17 +31,17 @@ public class ModRecipeProvider extends RecipeProvider {
         );
 	output.accept(
                 modLoc("vakpak_upgrade/strong_vacuuming1"),
-                new VakPakUpgradeRecipe(List.of(Ingredient.of(Items.GLOWSTONE_DUST)), ModUpgradeTypes.STRONG_VACUUMING, 1),
+                new VakPakUpgradeRecipe(List.of(Ingredient.of(Items.GLOWSTONE_DUST)), ModUpgradeTypes.STRONG_VACUUMING, 1, List.of()),
                 null // без advancement
         );
 	output.accept(
                 modLoc("vakpak_upgrade/strong_vacuuming2"),
-                new VakPakUpgradeRecipe(List.of(Ingredient.of(snaypertihcreator.mineralslimes.common.items.ModItems.QUANTUM_PLORT)), ModUpgradeTypes.STRONG_VACUUMING, 2),
+                new VakPakUpgradeRecipe(List.of(Ingredient.of(snaypertihcreator.mineralslimes.common.items.ModItems.QUANTUM_PLORT)), ModUpgradeTypes.STRONG_VACUUMING, 2, List.of(new VakPakUpgradeRecipe.UpgradeRequirement(ModUpgradeTypes.STRONG_VACUUMING, 1))),
                 null // без advancement
         );
 	output.accept(
                 modLoc("vakpak_upgrade/safe_vacuuming"),
-                new VakPakUpgradeRecipe(List.of(Ingredient.of(Items.FERMENTED_SPIDER_EYE)), ModUpgradeTypes.SAFE_VACUUMING, 1),
+                new VakPakUpgradeRecipe(List.of(Ingredient.of(Items.FERMENTED_SPIDER_EYE)), ModUpgradeTypes.SAFE_VACUUMING, 1, List.of(new VakPakUpgradeRecipe.UpgradeRequirement(ModUpgradeTypes.STRONG_VACUUMING, 1))),
                 null // без advancement
         );
     }
