@@ -17,6 +17,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.monster.Spider;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -96,7 +97,6 @@ public final class VakPakItem extends Item implements GeoItem {
     public static final MutableStackData<VakPakInventory> INVENTORY =
             new MutableStackData<>(ModDataComponents.VAKPAK_INVENTORY, VakPakInventory::new, VakPakInventory::new);
 
-
     public static final RawAnimation ANIM_SHOT = RawAnimation.begin().thenLoop("shot");
     public static final RawAnimation ANIM_USED = RawAnimation.begin().thenLoop("used");
     public static final RawAnimation ANIM_SLOT_CHANGE = RawAnimation.begin().thenLoop("slotchange");
@@ -119,39 +119,47 @@ public final class VakPakItem extends Item implements GeoItem {
         return INVENTORY.getOrDefault(stack);
     }
 
+    @Override
+    public void inventoryTick(@NotNull ItemStack stack, @NotNull Level level, @NotNull Entity entity, int slotId, boolean isSelected) {
+        VakPakState vps = STATE.getOrDefault(stack);
+        if (vps != VakPakState.NORMAL && vps != VakPakState.USED) {
+            long tick = STATE_TICK.getOrDefault(stack);
+            if (tick >= 0 && level.getGameTime() - tick >= vps.durationTicks()) {
+                STATE.set(stack, VakPakState.NORMAL);
+            }
+        }
+        super.inventoryTick(stack, level, entity, slotId, isSelected);
+    }
+
     public static void vacuumTick(@NotNull ServerPlayer player, @NotNull ItemStack stack) {
         Level level = player.level();
         if (level.isClientSide()) return;
 
-        long now = level.getGameTime();
-        VakPakState cur = STATE.getOrDefault(stack);
-        if (cur != VakPakState.USED) STATE.set(stack, VakPakState.USED);
-
-        STATE_TICK.set(stack, now);
+        if (STATE.getOrDefault(stack) != VakPakState.USED) {
+            STATE.set(stack, VakPakState.USED);
+            STATE_TICK.set(stack, level.getGameTime());
+        }
 
         VakPakUpgrades upgrades = UPGRADES.getOrDefault(stack);
-        VakPakInventory inventory = refreshInventory(stack);
-        boolean inventoryChanged = false;
-
-        inventoryChanged |= vacuumTargetedBlock(level, player, inventory, upgrades);
+        VakPakInventory inventory = new VakPakInventory(refreshInventory(stack));
+        boolean changed = vacuumTargetedBlock(level, player, inventory, upgrades);
 
         Vec3 eyePos = player.getEyePosition();
-        List<Entity> targetEntities = findTargetsInCone(level, player);
-
-        for (Entity entity : targetEntities) {
+        for (Entity entity : findTargetsInCone(level, player)) {
             if (!inventory.canVacuumEntity(entity, upgrades)) continue;
-	    MineralSlimes.LOGGER.info(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
+				    MineralSlimes.LOGGER.info(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
             pullEntityTowardsPlayer(entity, eyePos);
-
             if (entity instanceof ItemEntity ie) ie.setPickUpDelay(10);
 
             double absorbRadiusSqr = Mth.square(ABSORB_DISTANCE + entity.getBbWidth() * 0.5);
-            if (entity.getBoundingBox().distanceToSqr(eyePos) <= absorbRadiusSqr) {
-	      if (entity instanceof Spider && upgrades.has(ModUpgradeTypes.STRONG_VACUUMING) && !upgrades.has(ModUpgradeTypes.SAFE_VACUUMING)) {entity.discard(); continue;}
-              if (inventory.tryVacuumEntity(entity, upgrades)) inventoryChanged = true;
-	    }
+            if (entity.getBoundingBox().distanceToSqr(eyePos) > absorbRadiusSqr) continue;
+				    if (entity instanceof Spider && upgrades.has(ModUpgradeTypes.STRONG_VACUUMING) && !upgrades.has(ModUpgradeTypes.SAFE_VACUUMING)) {entity.discard(); continue;}
+            if (inventory.canVacuumEntity(entity, upgrades)) {
+                if (inventory.tryVacuumEntity(entity, upgrades)) changed = true;
+            }
+        }
 
-        if (inventoryChanged) INVENTORY.set(stack, inventory);
+        if (changed) INVENTORY.set(stack, inventory);
     }
     }
 
@@ -186,14 +194,18 @@ public final class VakPakItem extends Item implements GeoItem {
         Level level = player.level();
         if (level.isClientSide()) return;
 
-        VakPakInventory inventory = refreshInventory(stack);
-        VakPakSlot slot = inventory.peekSelected();
-        if (slot.isEmpty()) return;
-
         long now = level.getGameTime();
         long last = player.getPersistentData().getLong(LAST_SHOT_KEY);
         if (now - last < SHOT_COOLDOWN_TICKS) return;
         player.getPersistentData().putLong(LAST_SHOT_KEY, now);
+
+        STATE.set(stack, VakPakState.SHOT);
+        STATE_TICK.set(stack, now);
+
+        refreshInventory(stack);
+        VakPakInventory inventory = new VakPakInventory(INVENTORY.getOrDefault(stack));
+        VakPakSlot slot = inventory.peekSelected();
+        if (slot.isEmpty()) return;
 
         Vec3 look = player.getLookAngle();
         Vec3 right = look.cross(new Vec3(0, 1, 0)).normalize();
@@ -205,25 +217,28 @@ public final class VakPakItem extends Item implements GeoItem {
         if (slot.shoot(level, player, spawnPos, shootVec)) {
             if (slot.isEmpty()) inventory.clearSelected();
             INVENTORY.set(stack, inventory);
-            STATE.set(stack, VakPakState.SHOT);
-            STATE_TICK.set(stack, now);
         }
     }
 
     private static @NotNull List<Entity> findTargetsInCone(@NotNull Level level, Player player) {
         Vec3 eyePos = player.getEyePosition();
         Vec3 lookVec = player.getLookAngle();
-        AABB searchBox = new AABB(eyePos, eyePos).inflate(MAX_DISTANCE);
+        double cosHalfAngle = Math.cos(Math.toRadians(CONE_ANGLE_DEGREES / 2.0));
+        AABB searchBox = player.getBoundingBox().inflate(MAX_DISTANCE);
 
         return level.getEntities(player, searchBox, entity -> {
             if (entity == player || entity instanceof Player) return false;
+            if (!entity.isAlive()) return false;
             if (!(entity instanceof ItemEntity) && !(entity instanceof LivingEntity)) return false;
 
-            Vec3 toEntity = entity.position().subtract(eyePos);
+            Vec3 target = entity.getBoundingBox().getCenter();
+            Vec3 toEntity = target.subtract(eyePos);
             double distance = toEntity.length();
             if (distance > MAX_DISTANCE || distance < 0.5) return false;
+            if (lookVec.dot(toEntity.normalize()) <= cosHalfAngle) return false;
 
-            return lookVec.dot(toEntity.normalize()) > Math.cos(Math.toRadians(CONE_ANGLE_DEGREES / 2.0));
+            BlockHitResult hit = level.clip(new ClipContext(eyePos, target, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+            return hit.getType() == HitResult.Type.MISS;
         });
     }
 
@@ -260,12 +275,22 @@ public final class VakPakItem extends Item implements GeoItem {
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, "main", 5, state -> {
+        controllers.add(new AnimationController<>(this, "main", 4, state -> {
             ItemStack stack = state.getData(DataTickets.ITEMSTACK);
             if (stack == null) return PlayState.STOP;
 
+            Entity entity = state.getData(DataTickets.ENTITY);
+            Level level = entity != null ? entity.level() : null;
+
             VakPakState vps = STATE.getOrDefault(stack);
             long tick = STATE_TICK.getOrDefault(stack);
+
+            if (level != null && vps != VakPakState.NORMAL && vps != VakPakState.USED) {
+                if (tick >= 0 && level.getGameTime() - tick >= vps.durationTicks()) {
+                    vps = VakPakState.NORMAL;
+                    STATE.set(stack, VakPakState.NORMAL);
+                }
+            }
 
             if (vps == VakPakState.SLOT_CHANGE) {
                 Long lastTick = LAST_SLOT_TICK.get(stack);
@@ -273,13 +298,15 @@ public final class VakPakItem extends Item implements GeoItem {
                     LAST_SLOT_TICK.put(stack, tick);
                     state.getController().forceAnimationReset();
                 }
-            } else LAST_SLOT_TICK.remove(stack);
+            } else {
+                LAST_SLOT_TICK.remove(stack);
+            }
 
             return switch (vps) {
-                case SHOT        -> state.setAndContinue(ANIM_SHOT);
-                case USED        -> state.setAndContinue(ANIM_USED);
+                case SHOT -> state.setAndContinue(ANIM_SHOT);
+                case USED -> state.setAndContinue(ANIM_USED);
                 case SLOT_CHANGE -> state.setAndContinue(ANIM_SLOT_CHANGE);
-                default          -> state.setAndContinue(ANIM_IDLE);
+                default -> state.setAndContinue(ANIM_IDLE);
             };
         }));
     }
